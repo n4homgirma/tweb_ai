@@ -1,0 +1,16 @@
+export type Styles = {
+  'close': string;
+  'Container': string;
+  'disabled': string;
+  'hidden': string;
+  'Icon': string;
+  'Loader': string;
+  'LoadingContainer': string;
+  'rotate': string;
+};
+
+export type ClassNames = keyof Styles;
+
+declare const styles: Styles;
+
+export default styles;

@@ -1,0 +1,54 @@
+export type Styles = {
+  'bubblesContainer': string;
+  'categoriesContainer': string;
+  'categoriesContainerPinned': string;
+  'emptyPlaceholder': string;
+  'formHint': string;
+  'formInput': string;
+  'formSend': string;
+  'formSheet': string;
+  'giftsGridContainer': string;
+  'intro': string;
+  'isChosenGift': string;
+  'isScrolled': string;
+  'limitedProgressBar': string;
+  'limitedProgressProgress': string;
+  'limitedProgressText': string;
+  'limitedProgressWrap': string;
+  'mainContainer': string;
+  'mainHeader': string;
+  'popup': string;
+  'premiumOption': string;
+  'premiumOptionBadge': string;
+  'premiumOptionBadgeText': string;
+  'premiumOptionPrice': string;
+  'premiumOptionPriceStars': string;
+  'premiumOptionPriceStarsInner': string;
+  'premiumOptionsContainer': string;
+  'premiumOptionSticker': string;
+  'premiumOptionSubtitle': string;
+  'premiumOptionTitle': string;
+  'recipientAvatar': string;
+  'recipientBackground': string;
+  'resaleFilterChip': string;
+  'resaleFilterChipBackdrop': string;
+  'resaleFilterChipCount': string;
+  'resaleFilterChipSort': string;
+  'resaleFilters': string;
+  'resaleGrid': string;
+  'resaleHeader': string;
+  'resaleHeaderInner': string;
+  'resaleSubtitle': string;
+  'resaleTitle': string;
+  'scrollable': string;
+  'secondPageBody': string;
+  'secondPageContainer': string;
+  'secondPageHeader': string;
+  'starsBalance': string;
+};
+
+export type ClassNames = keyof Styles;
+
+declare const styles: Styles;
+
+export default styles;

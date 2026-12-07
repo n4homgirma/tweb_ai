@@ -1,0 +1,50 @@
+export type Styles = {
+  'address': string;
+  'amount': string;
+  'backdrop': string;
+  'burst': string;
+  'card': string;
+  'clock': string;
+  'clockHour': string;
+  'clockMinute': string;
+  'comment': string;
+  'cover': string;
+  'drum': string;
+  'fraction': string;
+  'gem': string;
+  'gemFlat': string;
+  'glare': string;
+  'glyph': string;
+  'identity': string;
+  'isBare': string;
+  'isCut': string;
+  'isFailed': string;
+  'isHidden': string;
+  'isHoldable': string;
+  'isLifting': string;
+  'isPlain': string;
+  'isReceived': string;
+  'isSent': string;
+  'isTicking': string;
+  'mark': string;
+  'name': string;
+  'ribbon': string;
+  'ribbonFill': string;
+  'ribbonText': string;
+  'ribbonWord': string;
+  'soft': string;
+  'strip': string;
+  'sweep': string;
+  'sweepTurn': string;
+  'ticker': string;
+  'wallet-card-clock-hour': string;
+  'wallet-card-clock-minute': string;
+  'whole': string;
+  'wrap': string;
+};
+
+export type ClassNames = keyof Styles;
+
+declare const styles: Styles;
+
+export default styles;

@@ -1,0 +1,51 @@
+export type Styles = {
+  'card': string;
+  'cardEnter': string;
+  'cardEnterActive': string;
+  'cardEnterTo': string;
+  'cardExit': string;
+  'cardExitActive': string;
+  'cardExitTo': string;
+  'cardLink': string;
+  'cardsContainer': string;
+  'closeButton': string;
+  'codeInputField': string;
+  'codeInputHost': string;
+  'errorLabel': string;
+  'fieldWithError': string;
+  'forgotLink': string;
+  'host': string;
+  'hostEnter': string;
+  'hostEntering': string;
+  'hostExit': string;
+  'hostExiting': string;
+  'leaving': string;
+  'logo': string;
+  'logoContainer': string;
+  'no-touch': string;
+  'overApp': string;
+  'pageAuthCode': string;
+  'pagePassword': string;
+  'pageSignQR': string;
+  'pageSignUp': string;
+  'phone': string;
+  'phoneEdit': string;
+  'phoneWrapper': string;
+  'placeholder': string;
+  'placeholderTop': string;
+  'qrCanvas': string;
+  'qrContainer': string;
+  'qrDescription': string;
+  'qrDescriptionItem': string;
+  'qrDescriptionMarker': string;
+  'scrollable': string;
+  'themeButton': string;
+  'wordInputField': string;
+  'wordSubmit': string;
+};
+
+export type ClassNames = keyof Styles;
+
+declare const styles: Styles;
+
+export default styles;

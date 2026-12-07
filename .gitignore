@@ -1,0 +1,42 @@
+# Node / pnpm dependencies (any depth)
+node_modules/
+.pnpm-store/
+.npm/
+.yarn/
+.pnp.*
+
+# Python dependencies and caches (ai_backend)
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.eggs/
+
+# Build output and tool caches
+/dist/
+.vite/
+.cache/
+*.tsbuildinfo
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+/playwright/.cache/
+
+# Local scratch: preview state, sessions, logs, seeds
+/tmp/
+*.log
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# OS / editor
+.DS_Store
