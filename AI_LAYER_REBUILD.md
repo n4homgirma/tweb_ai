@@ -4,24 +4,77 @@ This guide records what was built into a Telegram Desktop (C++/Qt) fork between 
 
 Use it as the spec. Each section describes **behaviour** (what the user sees), **contract** (exact numbers, API shapes, prompt text) and **web notes** (what changes in a browser).
 
+**Web progress:** §0.1 describes what is built in tweb so far (as of 2026-12-07). The "Web" column in §0 and the **Web status** notes in each section show where tweb differs from the desktop spec.
+
 ---
 
 ## 0. Summary of features
 
-| # | Feature | What it does | Status on desktop |
-|---|---|---|---|
-| 1 | Local AI backend | Python FastAPI service on `127.0.0.1:8765`. It holds the Groq key and builds the prompts, and it is the only thing that talks to the AI provider. | Done, 58 tests passing |
-| 2 | AI reply draft button | A button in the composer of 1:1 chats. On click, it puts an AI-written reply in the input field. Nothing is sent automatically. | Done, tested in the app |
-| 3 | Feedback record | Records whether each draft was sent unchanged, sent edited, or rejected, in a local SQLite file. Stores no message text. | Done, tested in the app |
-| 4 | Per-chat consent gate | The first use in a chat shows a consent dialog that says what is sent and to whom. Right-click turns AI off for the chat. | Done, not tested in the app |
-| 5 | Style learning | Sends up to 15 of the user's own earlier messages in the same chat as style examples, so drafts sound like the user. | Done, not tested in the app |
-| 6 | Amharic understanding | Handles Ge'ez script, Amharic typed in Latin letters, and mixed Amharic-English, and replies in the same script the user uses. | Done (prompt only) |
-| 7 | Automatic replies | A per-chat mode: Off, Preview (the AI prepares a draft whenever the contact writes) or Send (the AI sends small-talk replies itself, marked " · 🤖"). Uses 100 messages of context and several safeguards. | Done, not tested in the app |
-| 8 | Graphite theme | A monochrome gray palette. Color appears only on unread badges and notifications (signal orange `#FF6A3D`). The background is a chrome-sphere scene. | Done |
-| 9 | Simple mode | Hides Stories, Premium & Stars, extra menu and settings items, and chat decorations. | Done |
-| 10 | Glass UI redesign | Floating, rounded, frosted-glass panels: side nav, chat list, bottom nav, top bar pills, composer pills. | Partly done; blur was removed for performance |
+| # | Feature | What it does | Status on desktop | Web (tweb) |
+|---|---|---|---|---|
+| 1 | Local AI backend | Python FastAPI service on `127.0.0.1:8765`. It holds the Groq key and builds the prompts, and it is the only thing that talks to the AI provider. | Done, 58 tests passing | **Done.** Reused as-is, 51 tests passing. The dev server proxies to it (§2.7). |
+| 2 | AI reply draft button | A button in the composer of 1:1 chats. On click, it puts an AI-written reply in the input field. Nothing is sent automatically. | Done, tested in the app | **Done.** |
+| 3 | Feedback record | Records whether each draft was sent unchanged, sent edited, or rejected, in a local SQLite file. Stores no message text. | Done, tested in the app | Backend ready; the client doesn't report yet |
+| 4 | Per-chat consent gate | The first use in a chat shows a consent dialog that says what is sent and to whom. Right-click turns AI off for the chat. | Done, not tested in the app | **Simplified.** A top-bar toggle per chat, with no dialog (§0.1) |
+| 5 | Style learning | Sends up to 15 of the user's own earlier messages in the same chat as style examples, so drafts sound like the user. | Done, not tested in the app | **Done.** |
+| 6 | Amharic understanding | Handles Ge'ez script, Amharic typed in Latin letters, and mixed Amharic-English, and replies in the same script the user uses. | Done (prompt only) | **Done.** Comes with the backend prompt |
+| 7 | Automatic replies | A per-chat mode: Off, Preview (the AI prepares a draft whenever the contact writes) or Send (the AI sends small-talk replies itself, marked " · 🤖"). Uses 100 messages of context and several safeguards. | Done, not tested in the app | Backend ready (`/v1/auto-reply`); no client yet |
+| 8 | Graphite theme | A monochrome gray palette. Color appears only on unread badges and notifications (signal orange `#FF6A3D`). The background is a chrome-sphere scene. | Done | Not started |
+| 9 | Simple mode | Hides Stories, Premium & Stars, extra menu and settings items, and chat decorations. | Done | Not started |
+| 10 | Glass UI redesign | Floating, rounded, frosted-glass panels: side nav, chat list, bottom nav, top bar pills, composer pills. | Partly done; blur was removed for performance | Not started |
 
 **Not started (future ideas):** per-chat memory, chat summaries, giving the AI the full message history, and training on the user's reply patterns.
+
+### 0.1 What's built in tweb (2026-12-07)
+
+The first slice is AI reply drafts in 1:1 chats, end to end: browser → dev-server proxy → local backend → Groq → draft in the composer.
+
+**What the user sees**
+1. A 1:1 chat with a real person (not a bot, Saved Messages, a group, a channel, a thread or support) has an **"AI reply drafts" button in the top bar** (`ai_letters` icon). It is off in every chat to start.
+2. A click turns AI drafts on for that chat. The button turns accent and a toast explains what will be sent: *"AI drafts are on. The AI button sends this chat's recent messages to your AI backend and Groq, only when you press it."* Clicking it again turns AI drafts off ("AI drafts are off for this chat.").
+3. While AI drafts are on, an **AI button (`ai_filled`) appears in the composer**. Pressing it reads the chat and shows "Generating a reply draft…". The button pulses while the request runs.
+4. The draft replaces the field's text as **one undoable step**, and the field takes focus. Nothing is sent: the user edits it and presses Send.
+5. Errors show the toasts from §3.2. The draft is dropped if the user meanwhile opened another chat or thread, started editing a message, or the composer is gone.
+
+**Files**
+
+| File | Role |
+|---|---|
+| `scripts/ai-backend-proxy.mjs` | Vite plugin (`apply: 'serve'`). It forwards `/ai/*` to the backend and adds the bearer token on the Node side (§2.7). |
+| `src/lib/aiDrafts/client.ts` | `requestAiDraft()`: `POST /ai/v1/draft-reply` with a 20 s abort. It maps failures to `unavailable` / `timeout` / `in_flight` / `failed`. |
+| `src/lib/aiDrafts/chats.ts` | Stores which chats have AI drafts on, in `localStorage['tweb-ai-drafts:<myId>']` (a JSON array of peer IDs). It notifies listeners when this changes. |
+| `src/components/chat/aiDrafts.ts` | `canUseAiDrafts`, the top-bar toggle, the composer button, message collection and the one-request-per-chat guard. |
+
+**Hooks in upstream files** (kept small, for easy merges)
+- `vite.config.ts`: registers `aiBackendProxyPlugin()`, except under Vitest.
+- `src/components/chat/topbar.ts`: adds the toggle to the right-hand buttons and to `pushButtonToVerify` (not in chat previews).
+- `src/components/chat/input.ts`: mounts the button in the rich input's accessories, and calls `aiDraftButton.update()` in `finishPeerChange` (not in chat previews).
+- `src/lib/appManagers/appMessagesManager.ts`: adds `getRecentTexts(peerId, limit)`, which returns `{out, text}[]` (newest first) from `getHistory` in a single worker call. Service messages and media without a caption come back with empty text.
+- `src/lang.ts`: adds the `AiDrafts.*` strings.
+- `src/scss/partials/_chat.scss`: adds `.chat-input-ai-draft-button.is-loading`, a pulse shown at animation level 1 and up.
+
+**What one draft sends.** One `getRecentTexts(peerId, 200)` call covers both lists:
+- **Conversation:** the 10 newest non-empty texts among the newest 30 messages, in chronological order, each cut to 4000 characters, as `{role: "me"|"them", text}`. `ts` is not sent.
+- **Style examples:** the owner's own non-empty texts in messages 31–200, so none of them repeats a conversation line. Up to 15, each cut to 500 characters.
+
+**How to run it**
+```bash
+cd ai_backend && .venv/bin/uvicorn app.main:app_from_env --factory --host 127.0.0.1 --port 8765
+pnpm start   # the proxy is part of the dev server; no restart needed if the backend starts later
+```
+The plugin also reads two environment variables: `TWEB_AI_BACKEND_URL` (default `http://127.0.0.1:8765`) and `TWEB_AI_TOKEN_PATH` (default `~/.tdesktop_ai/token`).
+
+**Where the web differs from the desktop spec, on purpose**
+- **No global "AI reply drafts" setting and no consent dialog.** Turning a chat on with the top-bar toggle counts as consent for that chat. Nothing is sent from a chat that is off. The toast states what goes where, but more briefly than the §3.4 dialog.
+- **No right-click AI menu.** The top-bar toggle turns a chat on and off, and there are no automatic-reply modes yet.
+- **One history call** instead of separate scans for the conversation and the style examples.
+
+**Gaps against the spec**
+- **The UI is not unchanged while AI is off.** The top-bar toggle shows in every eligible 1:1 chat even when no chat has AI on. §1 asks for an untouched UI with the feature off. Fix this with a Settings → Experimental flag (§3.1) that hides the toggle.
+- **The client sends no feedback** (§3.3), so `feedback.db` only gets `drafts` rows.
+- **No consent versioning** (`CONSENT_VERSION`). The stored value is a plain list of chats.
+- **The proxy only exists on the dev server.** A production build (`pnpm build`) has no `/ai` route. See §2.7 for the deployed-build plan.
+- **No tests yet** for `src/lib/aiDrafts` or `components/chat/aiDrafts.ts`. RTL and the `?a11y=1` keyboard path haven't been checked in the preview either.
 
 ---
 
@@ -302,6 +355,13 @@ On desktop the client read `~/.tdesktop_ai/token` from disk, and the backend ser
 - The token never enters the browser.
 - The backend stays CORS-free.
 
+**Web status: built** as `scripts/ai-backend-proxy.mjs`, a Vite plugin that runs only on the dev server:
+- It reads the token for **every request**, so a backend started after the dev server works without a restart.
+- It forwards only `content-type`, `content-length` and the injected `authorization` header. It passes back the status code and body.
+- **It refuses (403)** anything that could spend the token from another site: a host that isn't loopback or `*.localhost` (which blocks DNS rebinding), a `Sec-Fetch-Site` other than `same-origin` or `none`, or an `Origin` that doesn't match the host.
+- When the backend can't be reached it returns 503 `backend_unavailable`, which the client shows as "AI backend unavailable". After 25 s it returns 504 `timeout`. The timeouts are ordered: backend 18 s < client 20 s < proxy 25 s.
+- The client also treats 401, 403 and 503 as "unavailable".
+
 **For a deployed build (later):** give the backend a CORS allow-list with the one exact origin. The user pastes the token once into the AI settings, and it is stored in localStorage.
 - Never use `Access-Control-Allow-Origin: *`.
 
@@ -342,6 +402,7 @@ Marker:      " · 🤖"  (appended by the client, never by the model)
 
 - An option named **"AI reply drafts"**, off by default. On desktop it was in Settings → Advanced → Experimental.
 - **Web notes:** tweb has Settings → Experimental (`src/components/sidebarLeft/tabs/experimental.tsx`, flags in `localStorage['experimental_flags']`, new flags go in `KEPT_FLAGS`). That's the natural home for it.
+- **Web status:** not built yet. Chats are turned on one at a time from the top bar instead (§0.1), so the toggle currently shows even when no chat uses AI.
 
 ### 3.2 AI draft button (composer)
 
@@ -367,11 +428,12 @@ Error toasts, mapped by status:
 | 409 | "A draft for this chat is still being generated." |
 | anything else | "Couldn't generate a reply draft. Try again." |
 
-**Web notes (found by searching the code; signatures not yet checked):**
-- Composer: `src/components/chat/input.ts`. It has `setDraft(draft, fromUpdate, force)` and `setInputValue(...)`.
-- Drafts manager: `appDraftsManager.setDraft(peerId, threadId, message, entities)`.
-- History: `appMessagesManager.getHistory(...)`.
-- Managers run in a SharedWorker, so call them through `this.managers.*`, which returns promises.
+**Web status: built** (`src/components/chat/aiDrafts.ts`):
+- **Visibility:** the button shows only in eligible chats that have AI drafts on (§0.1). It hides itself again on every peer change and every toggle.
+- **Inserting the draft:** through the rich editor: `getChatInputEditor(messageInput)`, then `separateHistory()`, `replaceAllText(draft)` and `separateHistory()` again, so Undo restores the earlier text. Without the rich editor it falls back to `chatInput.setInputValue`.
+- **Wrong-chat guard:** checks the input's middleware, plus the same `peerId`, `threadId` and chat type, no message being edited, and the input still connected.
+- **History:** `chatInput.managers.appMessagesManager.getRecentTexts(peerId, 200)`, a new manager method.
+- **Right-click** does nothing yet (no AI menu), and the icon does not change for automatic replies.
 
 ### 3.3 Feedback reporting
 
@@ -400,6 +462,7 @@ The client remembers the draft it inserted for each chat: `{text, requestId, ins
 - Storage on desktop: `~/.tdesktop_ai/client.json` (mode 0600), keyed per Telegram user ID: `{consent_version, allowed_chats: [peerId], auto_reply: {peerId: "preview"|"send"}}`. It was kept out of Telegram's own settings to avoid upstream conflicts.
 - **Versioned consent:** raise `CONSENT_VERSION` whenever the dialog covers more data. Chats allowed under an older version are asked again.
 - **Web notes:** store the same JSON in localStorage or IndexedDB under a key that includes the user ID.
+- **Web status: simplified.** `localStorage['tweb-ai-drafts:<myId>']` holds only the list of chats with AI on, and turning a chat on in the top bar counts as consent. There is no dialog and no version. To restore the spec, add the dialog the first time a chat is turned on, and move the value to the `{consent_version, allowed_chats, auto_reply}` shape.
 
 ### 3.5 Style learning
 
@@ -531,10 +594,10 @@ On desktop it also hid bot-menu and attach-bot entries in the composer. The user
 
 ## 6. Suggested rebuild order for tweb
 
-1. **Backend** (§2) with the Vite proxy (§2.7). Check it with `curl /health`, a 401 without the token, and a real draft call.
-2. **Toggle + draft button + error toasts** (§3.1, §3.2).
-3. **Feedback reporting** (§3.3).
-4. **Consent** (§3.4), then **style examples** (§3.5). Amharic comes from the prompt; no client work.
+1. ✅ **Backend** (§2) with the Vite proxy (§2.7). Check it with `curl /health`, a 401 without the token, and a real draft call.
+2. ✅ **Draft button + error toasts** (§3.2), with a per-chat top-bar toggle. ⬜ The global Experimental flag (§3.1) is still to do.
+3. ⬜ **Feedback reporting** (§3.3). **Next.**
+4. ✅ **Style examples** (§3.5). Amharic comes from the prompt, so it needs no client work. ⬜ The **consent** dialog and versioning (§3.4) are still to do (the toggle stands in for now).
 5. **AI menu + automatic replies** (§3.6, §3.7). Test **Preview** before **Send**, with a second test account.
 6. **Graphite theme** (§4.1–4.2).
 7. **Simple mode** (§5).
